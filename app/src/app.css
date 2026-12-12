@@ -502,6 +502,17 @@ body {
   font-size: 12px;
 }
 
+.progress-retry {
+  margin-top: 10px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-paper);
+  color: var(--ink-900);
+  font-weight: 600;
+}
+
 /* ========== Info Panel（独立滚动列） ========== */
 .info-panel {
   display: flex;

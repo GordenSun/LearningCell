@@ -6,6 +6,7 @@ import type { CellModel } from '../data/models';
 import type { CellSection, StructureSelection } from '../data/cellSections';
 import type { StructureId } from '../data/cellStructures';
 import { useModel } from '../hooks/useModel';
+import { loadModel } from '../lib/modelLoader';
 import { ModelScene } from './ModelScene';
 import { ProgressOverlay } from './ProgressOverlay';
 
@@ -138,6 +139,9 @@ export function ModelViewer({
           status={status}
           modelName={model.name}
           error={entry?.error}
+          onRetry={() => {
+            void loadModel(model.modelUrl, { fileSize: model.fileSize, retry: true }).promise.catch(() => undefined);
+          }}
         />
       )}
     </div>

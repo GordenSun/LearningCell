@@ -5,7 +5,7 @@ import type { StructureId } from './data/cellStructures';
 import { Sidebar } from './components/Sidebar';
 import { ModelViewer } from './components/ModelViewer';
 import { InfoPanel } from './components/InfoPanel';
-import { getLoadEntry, loadModel, preloadModel } from './lib/modelLoader';
+import { loadModel, preloadModel } from './lib/modelLoader';
 import './app.css';
 
 function App() {
@@ -35,53 +35,29 @@ function App() {
     if (id) setAutoRotate(false);
   };
 
-  // 启动加载编排：
-  //   1. 立刻启动默认模型的下载（也由 ModelViewer 内的 useModel 触发，这里做兜底）；
-  //   2. 等默认模型解析完成（或 5s 超时）后，按顺序串行预加载其它模型，
-  //      避免多个 ~10MB 文件同时下载抢占带宽。
+  // 默认模型完成解析后再串行预加载，慢网下也避免与首屏争抢带宽。
   useEffect(() => {
     let cancelled = false;
-
-    const firstEntry = loadModel(activeModel.modelUrl, {
-      fileSize: activeModel.fileSize,
-    });
-
-    let started = false;
-    const queueOthers = () => {
-      if (cancelled || started) return;
-      started = true;
-      const queue = MODELS.filter((m) => m.id !== activeModel.id);
-      let i = 0;
-      const next = () => {
-        if (cancelled || i >= queue.length) return;
-        const m = queue[i++];
-        preloadModel(m.modelUrl, { fileSize: m.fileSize });
-        const entry = getLoadEntry(m.modelUrl);
-        entry?.promise.finally(() => {
-          if (cancelled) return;
-          setTimeout(next, 120);
-        });
-      };
-      next();
+    const [firstModel, ...queue] = MODELS;
+    const first = loadModel(firstModel.modelUrl, { fileSize: firstModel.fileSize });
+    const queueOthers = async () => {
+      for (const model of queue) {
+        if (cancelled) return;
+        await preloadModel(model.modelUrl, { fileSize: model.fileSize });
+      }
     };
-
-    const timer = setTimeout(queueOthers, 5000);
-    firstEntry.promise
-      .then(() => {
-        clearTimeout(timer);
-        queueOthers();
-      })
-      .catch(() => {
-        clearTimeout(timer);
-        queueOthers();
-      });
-
+    const onFirstReady = () => {
+      if (first.status !== 'done') return;
+      first.listeners.delete(onFirstReady);
+      void queueOthers();
+    };
+    first.listeners.add(onFirstReady);
+    onFirstReady();
+    void first.promise.catch(() => undefined);
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      first.listeners.delete(onFirstReady);
     };
-    // 仅在挂载时触发，用户后续切换模型不会重启队列
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

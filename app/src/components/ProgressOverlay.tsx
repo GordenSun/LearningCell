@@ -5,6 +5,7 @@ interface Props {
   status: LoadStatus;
   modelName: string;
   error?: unknown;
+  onRetry: () => void;
 }
 
 const STATUS_TEXT: Record<LoadStatus, string> = {
@@ -15,8 +16,9 @@ const STATUS_TEXT: Record<LoadStatus, string> = {
   error: '加载失败',
 };
 
-export function ProgressOverlay({ progress, status, modelName, error }: Props) {
+export function ProgressOverlay({ progress, status, modelName, error, onRetry }: Props) {
   const percent = Math.round(progress * 100);
+  const statusText = status === 'downloading' && progress === 0 ? '等待服务器发送模型…' : STATUS_TEXT[status];
   return (
     <div className="progress-overlay" role="status" aria-live="polite">
       <div className="progress-card">
@@ -34,11 +36,12 @@ export function ProgressOverlay({ progress, status, modelName, error }: Props) {
         </div>
         <div className="progress-status">
           <span className="progress-percent">{percent}%</span>
-          <span className="progress-text">{STATUS_TEXT[status]}</span>
+          <span className="progress-text">{statusText}</span>
         </div>
         {status === 'error' && (
           <div className="progress-error">
-            {(error as Error | undefined)?.message ?? '请刷新页面再试一次。'}
+            <p>{error instanceof Error ? error.message : '模型加载失败，请重试。'}</p>
+            <button className="progress-retry" type="button" onClick={onRetry}>重新下载</button>
           </div>
         )}
       </div>
