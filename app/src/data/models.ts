@@ -1,3 +1,9 @@
+export interface ModelAsset {
+  url: string;
+  fileSize: number;
+  remoteUrl?: string;
+}
+
 export interface CellModel {
   id: string;
   name: string;
@@ -14,10 +20,9 @@ export interface CellModel {
     text: string;
     habitat: string;
   };
-  modelUrl: string;
+  preview: ModelAsset;
+  original: ModelAsset;
   imageUrl: string;
-  /** 经过 Draco 压缩后的真实文件大小（字节），用于估算下载进度 */
-  fileSize: number;
   /** 默认绕 Y 轴的旋转角度（弧度）；用于让模型呈现合适的视角 */
   defaultRotationY: number;
   /** 在统一归一化尺寸基础上的显示倍率，用于让不同模型默认呈现大小不同 */
@@ -26,6 +31,15 @@ export interface CellModel {
 
 const BASE = import.meta.env.BASE_URL;
 const asset = (p: string) => `${BASE}${p}`.replace(/\/+/g, '/');
+const modelBaseUrl = (import.meta.env.VITE_MODEL_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '');
+
+function modelAsset(path: string, fileSize: number): ModelAsset {
+  return {
+    url: asset(path),
+    remoteUrl: modelBaseUrl ? `${modelBaseUrl}/${path}` : undefined,
+    fileSize,
+  };
+}
 
 export const MODELS: CellModel[] = [
   {
@@ -35,12 +49,13 @@ export const MODELS: CellModel[] = [
     category: '真核细胞',
     accent: '#7fb069',
     description:
-      '植物细胞是构成植物体的基本单位。与动物细胞不同，它拥有坚硬的细胞壁、能进行光合作用的叶绿体，以及储存营养与水分的大型液泡，使其既能保持形态又能为整个生态系统提供能量。',
+      '植物细胞和动物细胞都有细胞膜。植物细胞的膜外还有一层细胞壁，起支撑和保护作用。这个模型展示的是含有叶绿体的植物细胞，中央液泡占据了细胞内的大部分空间。',
     size: '10 – 100 微米',
     location: '植物的根、茎、叶、花、果实',
     visibleInLM: '是',
     features: [
-      { name: '细胞壁', detail: '由纤维素构成，提供形态支撑与机械保护' },
+      { name: '细胞壁', detail: '位于细胞膜外，含有纤维素，提供支撑和保护' },
+      { name: '细胞膜', detail: '位于细胞壁内侧，选择性地控制物质进出' },
       { name: '叶绿体', detail: '光合作用场所，将光能转化为有机物' },
       { name: '大液泡', detail: '储存水分、糖、色素，维持膨压' },
       { name: '细胞核', detail: '储存遗传信息，调控代谢与分裂' },
@@ -53,9 +68,9 @@ export const MODELS: CellModel[] = [
       text: '从苔藓到参天大树，植物细胞无处不在地构筑着大地的绿色。',
       habitat: '陆生植物 · 水生藻类 · 蕨类',
     },
-    modelUrl: asset('models/plant-cell.glb'),
+    preview: modelAsset('models/preview/plant-cell.glb', 1698496),
+    original: modelAsset('models/plant-cell.glb', 6030628),
     imageUrl: asset('images/plant-cell.jpg'),
-    fileSize: 6030628,
     defaultRotationY: -Math.PI / 2,
     displayScale: 1.4,
   },
@@ -84,9 +99,9 @@ export const MODELS: CellModel[] = [
       text: '从单细胞原生动物到鲸鱼，所有动物的身体都是由动物细胞组成。',
       habitat: '哺乳动物 · 鱼类 · 昆虫 · 鸟类',
     },
-    modelUrl: asset('models/animal-cell.glb'),
+    preview: modelAsset('models/preview/animal-cell.glb', 1967964),
+    original: modelAsset('models/animal-cell.glb', 10673912),
     imageUrl: asset('images/animal-cell.jpg'),
-    fileSize: 10673912,
     defaultRotationY: -Math.PI / 2,
     displayScale: 1.4,
   },
@@ -114,9 +129,9 @@ export const MODELS: CellModel[] = [
       text: '每一滴血液里，都游弋着千万个白细胞，全天候巡逻你的身体。',
       habitat: '血液 · 骨髓 · 脾脏 · 淋巴结',
     },
-    modelUrl: asset('models/white-blood-cell.glb'),
+    preview: modelAsset('models/preview/white-blood-cell.glb', 1837184),
+    original: modelAsset('models/white-blood-cell.glb', 10812336),
     imageUrl: asset('images/white-blood-cell.jpg'),
-    fileSize: 10812336,
     defaultRotationY: -Math.PI / 4,
     displayScale: 1.4,
   },
@@ -144,9 +159,9 @@ export const MODELS: CellModel[] = [
       text: '从蝴蝶的复眼到人类的大脑皮层，神经元让动物拥有了感觉与思考的能力。',
       habitat: '中枢神经系统 · 周围神经 · 感觉器官',
     },
-    modelUrl: asset('models/neuron.glb'),
+    preview: modelAsset('models/preview/neuron.glb', 2044436),
+    original: modelAsset('models/neuron.glb', 7359744),
     imageUrl: asset('images/neuron.jpg'),
-    fileSize: 7359744,
     defaultRotationY: -Math.PI / 4,
     displayScale: 1.8,
   },
@@ -173,9 +188,9 @@ export const MODELS: CellModel[] = [
       text: '从最古老的细菌到你身上的每一个细胞，DNA 都在静静守护着生命的密码。',
       habitat: '细菌 · 古菌 · 真核生物 · 病毒（部分）',
     },
-    modelUrl: asset('models/dna.glb'),
+    preview: modelAsset('models/preview/dna.glb', 1873848),
+    original: modelAsset('models/dna.glb', 9977020),
     imageUrl: asset('images/dna.jpg'),
-    fileSize: 9977020,
     defaultRotationY: 0,
     displayScale: 1.2,
   },

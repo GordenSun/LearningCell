@@ -13,7 +13,7 @@ export function Sidebar({ models, activeId, onSelect }: Props) {
       <div className="sidebar-section">
         <header className="sidebar-header">
           <span className="dot" />
-          细 胞 类 型
+          模型选择
         </header>
         <ul className="cell-list">
           {models.map((m) => (
@@ -40,10 +40,7 @@ function CellItem({
   active: boolean;
   onSelect: () => void;
 }) {
-  const { status, progress } = useModel(model.modelUrl, {
-    autoStart: false,
-    fileSize: model.fileSize,
-  });
+  const { status, progress } = useModel(model.preview, false);
   const downloaded = status === 'done';
   const downloading = status === 'downloading' || status === 'parsing';
   const queued = status === 'idle';
@@ -54,12 +51,15 @@ function CellItem({
       <button
         type="button"
         className={`cell-item${active ? ' active' : ''}`}
-        onClick={onSelect}
+        aria-current={active ? 'true' : undefined}
+        onClick={(event) => {
+          event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          onSelect();
+        }}
         style={{ '--accent': model.accent } as React.CSSProperties}
       >
         <div className="cell-thumb">
-          <img src={model.imageUrl} alt={model.name} loading="lazy" />
-          {active && <span className="badge">当前</span>}
+          <img src={model.imageUrl} alt="" loading="lazy" />
         </div>
         <div className="cell-meta">
           <div className="cell-name">{model.name}</div>
@@ -78,6 +78,7 @@ function CellItem({
                 {percent}%
               </span>
             )}
+            {status === 'error' && <span className="status-chip idle">下载失败</span>}
             {queued && <span className="status-chip idle">排队中</span>}
           </div>
         </div>

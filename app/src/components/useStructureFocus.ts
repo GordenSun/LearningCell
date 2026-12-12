@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffectEvent, useLayoutEffect, useMemo, useRef } from 'react';
 import { PerspectiveCamera, Spherical, Vector3, type Group } from 'three';
 import type { OrbitControls } from 'three-stdlib';
 import { getStructureView, type CellSection, type StructureSelection } from '../data/cellSections';
@@ -21,11 +21,15 @@ export function useStructureFocus(scene: Group, section: CellSection, request: S
   const offset = useMemo(() => new Vector3(), []);
   const orbit = useMemo(() => new Spherical(), []);
 
+  // 仅在新的定位请求开始时读取模型变换。切换清晰度时沿用当前镜头和未完成的动画。
+  const currentScene = useEffectEvent(() => scene);
+
   useLayoutEffect(() => {
     if (!request?.focus || !controls || !(camera instanceof PerspectiveCamera)) return;
     const view = getStructureView(section, request.id);
     if (!view) return;
 
+    const scene = currentScene();
     scene.updateWorldMatrix(true, false);
     const scale = scene.getWorldScale(new Vector3()).x;
     const toTarget = scene.localToWorld(new Vector3(...view.center));
@@ -35,11 +39,11 @@ export function useStructureFocus(scene: Group, section: CellSection, request: S
       view.center[2] * 0.18,
     ).transformDirection(scene.matrixWorld);
 
-    const halfFov = camera.getEffectiveFOV() * Math.PI / 360;
-    const extent = Math.max(view.height, view.width / camera.aspect) * scale;
+    // FitCamera 已按短边调整镜头，使用原始视场角计算放大倍数。
+    const extent = Math.max(view.height, view.width) * scale;
     const distance = view.overview
-      ? 4.4 * Math.max(1, 0.88 / camera.aspect)
-      : Math.max(2.55, extent * 0.72 / Math.tan(halfFov));
+      ? 4.4
+      : Math.max(1.75, extent * 0.72 / Math.tan(Math.PI / 8));
     const radius = Math.min(controls.maxDistance, Math.max(controls.minDistance, distance));
     const toPosition = direction.multiplyScalar(radius);
 
@@ -62,7 +66,7 @@ export function useStructureFocus(scene: Group, section: CellSection, request: S
       cancel();
       controls.removeEventListener('start', cancel);
     };
-  }, [camera, controls, request, scene, section]);
+  }, [camera, controls, request, section]);
 
   useFrame((_, delta) => {
     const move = motion.current;

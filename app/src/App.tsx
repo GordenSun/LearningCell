@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_MODEL_ID, MODELS } from './data/models';
-import { CELL_SECTIONS, type StructureSelection } from './data/cellSections';
-import type { StructureId } from './data/cellStructures';
+import { CELL_SECTIONS } from './data/cellSections';
+import { useExplorer } from './hooks/useExplorer';
 import { Sidebar } from './components/Sidebar';
 import { ModelViewer } from './components/ModelViewer';
 import { InfoPanel } from './components/InfoPanel';
@@ -10,40 +10,29 @@ import './app.css';
 
 function App() {
   const [activeId, setActiveId] = useState<string>(DEFAULT_MODEL_ID);
-  const [selection, setSelection] = useState<StructureSelection | null>(null);
-  const [autoRotate, setAutoRotate] = useState(false);
   const activeModel = useMemo(
     () => MODELS.find((m) => m.id === activeId) ?? MODELS[0],
     [activeId]
   );
   const section = CELL_SECTIONS[activeModel.id];
 
+  const explorer = useExplorer(activeId, section);
+
   const handleSelectModel = (id: string) => {
     if (id === activeId) return;
     setActiveId(id);
-    setSelection(null);
-    setAutoRotate(false);
-  };
-
-  const handleModelSelection = useCallback((id: StructureId | null) => {
-    setSelection(id ? { id, focus: false } : null);
-    if (id) setAutoRotate(false);
-  }, []);
-
-  const handlePanelSelection = (id: StructureId | null) => {
-    setSelection(id ? { id, focus: true } : null);
-    if (id) setAutoRotate(false);
+    explorer.exit();
   };
 
   // 默认模型完成解析后再串行预加载，慢网下也避免与首屏争抢带宽。
   useEffect(() => {
     let cancelled = false;
     const [firstModel, ...queue] = MODELS;
-    const first = loadModel(firstModel.modelUrl, { fileSize: firstModel.fileSize });
+    const first = loadModel(firstModel.preview);
     const queueOthers = async () => {
       for (const model of queue) {
         if (cancelled) return;
-        await preloadModel(model.modelUrl, { fileSize: model.fileSize });
+        await preloadModel(model.preview);
       }
     };
     const onFirstReady = () => {
@@ -107,10 +96,7 @@ function App() {
             key={activeModel.id}
             model={activeModel}
             section={section}
-            selection={selection}
-            onSelectStructure={handleModelSelection}
-            autoRotate={autoRotate}
-            onToggleRotation={() => setAutoRotate((rotating) => !rotating)}
+            explorer={explorer}
           />
         </section>
 
@@ -118,8 +104,7 @@ function App() {
           key={activeModel.id}
           model={activeModel}
           section={section}
-          selectedStructure={selection?.id ?? null}
-          onSelectStructure={handlePanelSelection}
+          explorer={explorer}
         />
       </main>
 

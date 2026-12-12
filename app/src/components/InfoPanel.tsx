@@ -1,22 +1,21 @@
 import { useEffect, useRef } from 'react';
 import type { CellSection } from '../data/cellSections';
-import type { StructureId } from '../data/cellStructures';
+import type { Explorer } from '../hooks/useExplorer';
 import type { CellModel } from '../data/models';
 import { StructureExplorer } from './StructureExplorer';
 
 interface Props {
   model: CellModel;
   section?: CellSection;
-  selectedStructure: StructureId | null;
-  onSelectStructure: (id: StructureId | null) => void;
+  explorer: Explorer;
 }
 
-export function InfoPanel({ model, section, selectedStructure, onSelectStructure }: Props) {
+export function InfoPanel({ model, section, explorer }: Props) {
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (selectedStructure) panelRef.current?.scrollTo({ top: 0 });
-  }, [selectedStructure]);
+    panelRef.current?.scrollTo({ top: 0 });
+  }, [explorer.selection, explorer.practice]);
 
   return (
     <aside
@@ -27,8 +26,7 @@ export function InfoPanel({ model, section, selectedStructure, onSelectStructure
       {section && (
         <StructureExplorer
           section={section}
-          selectedId={selectedStructure}
-          onSelect={onSelectStructure}
+          explorer={explorer}
         />
       )}
 

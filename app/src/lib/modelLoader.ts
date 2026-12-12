@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import type { ModelAsset } from '../data/models';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -20,7 +21,6 @@ export interface LoadEntry {
   version: number;
   /** 0 ~ 1 */
   progress: number;
-  buffer?: ArrayBuffer;
   gltf?: GLTF;
   error?: unknown;
   promise: Promise<GLTF>;
@@ -30,6 +30,7 @@ export interface LoadEntry {
 const cache = new Map<string, LoadEntry>();
 const cacheListeners = new Set<() => void>();
 const DOWNLOAD_IDLE_TIMEOUT = 45_000;
+const REMOTE_FIRST_BYTE_TIMEOUT = 8_000;
 
 function notifyEntry(entry: LoadEntry) {
   entry.version++;
@@ -50,12 +51,12 @@ export function subscribeCache(listener: () => void): () => void {
 
 async function fetchWithProgress(
   url: string,
-  options: LoadOptions,
+  options: LoadOptions & { fileSize: number; firstByteTimeout?: number },
   onProgress: (loaded: number, total: number) => void,
 ): Promise<ArrayBuffer> {
   const controller = new AbortController();
   const abortDownload = () => controller.abort(new Error('模型下载长时间未收到数据，请重试。'));
-  let timer = setTimeout(abortDownload, DOWNLOAD_IDLE_TIMEOUT);
+  let timer = setTimeout(abortDownload, options.firstByteTimeout ?? DOWNLOAD_IDLE_TIMEOUT);
 
   try {
     const response = await fetch(url, {
@@ -111,7 +112,6 @@ function parseGLTF(buffer: ArrayBuffer, base: string): Promise<GLTF> {
 }
 
 export interface LoadOptions {
-  fileSize: number;
   priority?: 'high' | 'low';
   retry?: boolean;
 }
@@ -120,7 +120,7 @@ export interface LoadOptions {
  * 启动一次加载（如已加载过则直接复用缓存）。
  * 调用方需要显式触发，以便上层决定加载顺序和优先级。
  */
-export function loadModel(url: string, options: LoadOptions): LoadEntry {
+export function loadModel({ url, remoteUrl, fileSize }: ModelAsset, options: LoadOptions = {}): LoadEntry {
   const existing = cache.get(url);
   if (existing && !(options.retry && existing.status === 'error')) return existing;
 
@@ -133,22 +133,33 @@ export function loadModel(url: string, options: LoadOptions): LoadEntry {
   };
   entry.status = 'downloading';
   entry.progress = 0;
-  entry.buffer = undefined;
   entry.error = undefined;
+
+  const updateProgress = (loaded: number, total: number) => {
+    entry.status = 'downloading';
+    entry.progress = Math.min(0.95, (loaded / Math.max(1, total)) * 0.95);
+    notifyEntry(entry);
+  };
+
+  const loadFrom = async (source: string, firstByteTimeout?: number) => {
+    const buffer = await fetchWithProgress(source, { ...options, fileSize, firstByteTimeout }, updateProgress);
+    entry.status = 'parsing';
+    entry.progress = 0.97;
+    notifyEntry(entry);
+    return parseGLTF(buffer, '');
+  };
 
   entry.promise = (async () => {
     try {
-      const buffer = await fetchWithProgress(url, options, (loaded, total) => {
-        entry.status = 'downloading';
-        entry.progress = Math.min(0.95, (loaded / Math.max(1, total)) * 0.95);
-        notifyEntry(entry);
-      });
-      entry.buffer = buffer;
-      entry.status = 'parsing';
-      entry.progress = 0.97;
-      notifyEntry(entry);
-
-      const gltf = await parseGLTF(buffer, '');
+      let gltf: GLTF | undefined;
+      if (remoteUrl) {
+        try {
+          gltf = await loadFrom(remoteUrl, REMOTE_FIRST_BYTE_TIMEOUT);
+        } catch {
+          updateProgress(0, fileSize);
+        }
+      }
+      gltf ??= await loadFrom(url);
       entry.gltf = gltf;
       entry.status = 'done';
       entry.progress = 1;
@@ -176,8 +187,8 @@ export function getLoadEntry(url: string): LoadEntry | undefined {
 }
 
 /** 后台静默预加载（不会抛错） */
-export function preloadModel(url: string, options: LoadOptions) {
-  return loadModel(url, { ...options, priority: 'low' }).promise.catch(() => undefined);
+export function preloadModel(asset: ModelAsset) {
+  return loadModel(asset, { priority: 'low' }).promise.catch(() => undefined);
 }
 
 /** 克隆 GLTF.scene 一份以便每个 Canvas 实例使用 */

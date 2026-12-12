@@ -4,7 +4,8 @@ import { type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { cloneScene } from '../lib/modelLoader';
 import type { CellSection, StructureSelection } from '../data/cellSections';
 import type { StructureId } from '../data/cellStructures';
-import { CellSectionInteraction } from './CellSectionInteraction';
+import type { HighlightMode } from '../lib/sectionHighlight';
+import { CellSectionInteraction, type StructureHover } from './CellSectionInteraction';
 
 interface Props {
   gltf: GLTF;
@@ -14,8 +15,10 @@ interface Props {
   displayScale?: number;
   section?: CellSection;
   selection: StructureSelection | null;
+  highlightMode: HighlightMode;
   focusEnabled: boolean;
   onSelectStructure: (id: StructureId | null) => void;
+  onHover?: (hover: StructureHover | null) => void;
 }
 
 /**
@@ -27,8 +30,10 @@ export function ModelScene({
   displayScale = 1,
   section,
   selection,
+  highlightMode,
   focusEnabled,
   onSelectStructure,
+  onHover,
 }: Props) {
   const { centeredScene, scale } = useMemo(() => {
     const cloned = cloneScene(gltf);
@@ -59,8 +64,10 @@ export function ModelScene({
           scene={centeredScene}
           section={section}
           selection={selection}
+          highlightMode={highlightMode}
           focusEnabled={focusEnabled}
           onSelect={onSelectStructure}
+          onHover={onHover}
         />
       )}
     </group>

@@ -12,11 +12,13 @@ interface SectionStructure {
   id: StructureId;
   observation: string;
   regions: readonly StructureRegion[];
+  backOutline?: readonly SectionPoint[];
 }
 
 export interface CellSection {
   elevation: number;
-  minDepth: number;
+  // 局部剖面法线方向的深度，低于此值时使用背面轮廓。
+  surfaceSplit: number;
   structures: readonly SectionStructure[];
 }
 
@@ -32,24 +34,47 @@ const { start, size } = SECTION_MAP;
 const end = start + size;
 const OUTER_BOUNDS = [[start, start], [end, start], [end, end], [start, end]] as const;
 
+// 模型没有独立的膜网格。用壁内侧的浅色窄带示意细胞膜，壁的内边界和膜的外边界共用。
+const PLANT_MEMBRANE: readonly SectionPoint[] = [
+  [300,65],[340,66],[365,68],[390,72],[414,77],[436,82],[451,87],[465,94],
+  [478,104],[488,114],[496,127],[503,141],[510,160],[518,194],[524,222],
+  [529,253],[532,283],[532,320],[530,347],[525,379],[519,409],[511,439],
+  [505,458],[497,473],[487,484],[475,494],[460,501],[441,509],[416,517],
+  [390,524],[363,529],[336,533],[300,534],[264,533],[237,529],[210,524],
+  [184,517],[159,509],[140,501],[125,494],[113,484],[103,473],[95,458],
+  [89,439],[81,409],[75,379],[70,347],[68,320],[68,283],[71,253],[76,222],
+  [82,194],[90,160],[97,141],[104,127],[112,114],[122,104],[135,94],[149,87],
+  [164,82],[186,77],[210,72],[235,68],[260,66],
+];
+const PLANT_INTERIOR: readonly SectionPoint[] = [
+  [300,72],[340,73],[365,76],[390,80],[414,84],[438,90],[453,95],[467,103],
+  [478,114],[487,126],[495,142],[501,160],[510,200],[517,237],[521,272],
+  [523,303],[521,340],[517,378],[509,419],[500,455],[493,468],[483,480],
+  [472,489],[458,496],[439,502],[416,508],[390,514],[365,520],[340,525],
+  [323,528],[300,530],[277,528],[260,525],[235,520],[210,514],[184,508],
+  [161,502],[142,496],[128,489],[117,480],[107,468],[100,455],[91,419],
+  [83,378],[79,340],[77,303],[79,272],[83,237],[90,200],[99,160],[105,142],
+  [113,126],[122,114],[133,103],[147,95],[162,90],[186,84],[210,80],[235,76],[260,73],
+];
+
 const PLANT_NUCLEOLUS = [[250, 150], [275, 149], [294, 162], [298, 187], [289, 203], [265, 214], [244, 206], [240, 189]] as const;
 const ANIMAL_NUCLEOLUS = [[279, 308], [303, 302], [322, 315], [332, 341], [322, 362], [301, 371], [278, 361], [263, 345], [268, 323]] as const;
 
 export const CELL_SECTIONS: Readonly<Partial<Record<string, CellSection>>> = {
   'plant-cell': {
     elevation: 0,
-    minDepth: 0.015,
+    surfaceSplit: -0.026,
     structures: [
       {
         id: 'cell-wall',
-        observation: '剖面最外侧连续的厚绿色边框，四角向外突出。',
-        regions: [{
-          anchor: [305, 53, 0.087],
-          outline: OUTER_BOUNDS,
-          cutout: [[118, 94], [195, 78], [300, 68], [401, 73], [482, 94], [518, 167], [534, 269],
-            [535, 342], [518, 420], [494, 482], [458, 509], [355, 529], [247, 531], [134, 504],
-            [99, 476], [75, 403], [68, 326], [72, 247], [87, 155]],
-        }],
+        observation: '沿细胞膜外侧看黄绿色的厚边。深色接缝两侧分别是主细胞和相邻细胞的细胞壁，选中时会一起亮起。',
+        backOutline: OUTER_BOUNDS,
+        regions: [{ anchor: [300, 61, 0.086], outline: OUTER_BOUNDS, cutout: PLANT_MEMBRANE }],
+      },
+      {
+        id: 'cell-membrane',
+        observation: '细胞壁内侧紧贴细胞质的一圈浅色细线。模型用加宽的窄带示意它的位置，转到背面时会被细胞壁挡住。',
+        regions: [{ anchor: [300, 67, 0.079], outline: PLANT_MEMBRANE, cutout: PLANT_INTERIOR }],
       },
       {
         id: 'chloroplast',
@@ -119,18 +144,24 @@ export const CELL_SECTIONS: Readonly<Partial<Record<string, CellSection>>> = {
   },
   'animal-cell': {
     elevation: Math.PI / 4,
-    minDepth: 0.015,
+    surfaceSplit: 0.01,
     structures: [
       {
         id: 'cell-membrane',
-        observation: '沿细胞边缘连续分布的浅蓝紫色薄边，边上点缀着紫色的膜蛋白示意。',
+        observation: '沿剖面边缘看浅蓝紫色的薄边，转到侧面和背面可以看到连续的膜表面，紫色突起示意膜蛋白。',
+        backOutline: OUTER_BOUNDS,
         regions: [{
           anchor: [305, 43, 0.135],
           outline: OUTER_BOUNDS,
-          cutout: [[99, 158], [131, 118], [174, 84], [229, 67], [308, 57], [380, 66], [448, 88],
-            [502, 140], [532, 201], [548, 281], [549, 344], [529, 416], [505, 470],
-            [456, 519], [399, 549], [344, 569], [280, 572], [218, 553], [160, 524],
-            [108, 480], [83, 429], [61, 357], [54, 295], [64, 227]],
+          cutout: [[300,54],[343,55],[385,62],[410,69],[431,79],[452,91],[478,112],
+            [499,135],[514,161],[529,200],[537,230],[547,251],[551,280],[554,310],
+            [548,320],[549,330],[553,343],[550,370],[539,400],[526,435],[522,450],
+            [506,460],[499,470],[485,490],[476,500],[455,520],[430,537],[415,551],
+            [400,561],[387,559],[380,566],[366,569],[350,574],[335,580],[310,583],
+            [280,582],[260,578],[230,568],[205,558],[183,550],[165,536],[145,516],
+            [125,505],[115,499],[100,480],[83,450],[67,420],[55,380],[51,354],
+            [52,310],[55,300],[48,270],[51,247],[62,215],[78,180],[96,151],
+            [119,120],[142,98],[171,79],[195,69],[233,62],[266,57]],
         }],
       },
       {
@@ -204,42 +235,70 @@ export const CELL_SECTIONS: Readonly<Partial<Record<string, CellSection>>> = {
   },
 };
 
-function containsPoint(outline: readonly SectionPoint[], x: number, y: number) {
-  let inside = false;
-  let [previousX, previousY] = outline[outline.length - 1];
+// R 通道存剖面，G 通道存背面。点选和着色读取同一张表，保证窄带边缘一致。
+const labelMaps = new WeakMap<CellSection, Uint8Array>();
 
-  for (const [nextX, nextY] of outline) {
-    if ((previousY > y) !== (nextY > y) &&
-        x < previousX + (nextX - previousX) * (y - previousY) / (nextY - previousY)) {
-      inside = !inside;
+export function getSectionLabels(section: CellSection) {
+  const cached = labelMaps.get(section);
+  if (cached) return cached;
+
+  const labels = new Uint8Array(size * size * 2);
+  // 按像素中心扫描，轮廓和内孔的交点按奇偶配对。先定义的结构优先。
+  function paint(label: number, channel: 0 | 1, contours: readonly (readonly SectionPoint[])[]) {
+    const crossings: number[] = [];
+    for (let row = 0; row < size; row++) {
+      const y = start + row + 0.5;
+      crossings.length = 0;
+      for (const contour of contours) {
+        let [x0, y0] = contour[contour.length - 1];
+        for (const [x1, y1] of contour) {
+          if ((y0 > y) !== (y1 > y)) {
+            crossings.push(x0 + (y - y0) * (x1 - x0) / (y1 - y0));
+          }
+          x0 = x1;
+          y0 = y1;
+        }
+      }
+      crossings.sort((a, b) => a - b);
+      for (let i = 0; i < crossings.length; i += 2) {
+        const left = Math.max(0, Math.ceil(crossings[i] - start - 0.5));
+        const right = Math.min(size, Math.ceil(crossings[i + 1] - start - 0.5));
+        for (let col = left; col < right; col++) {
+          labels[(row * size + col) * 2 + channel] = label;
+        }
+      }
     }
-    previousX = nextX;
-    previousY = nextY;
   }
 
-  return inside;
+  for (let i = section.structures.length - 1; i >= 0; i--) {
+    const { regions, backOutline } = section.structures[i];
+    for (const { outline, cutout } of regions) {
+      paint(i + 1, 0, cutout ? [outline, cutout] : [outline]);
+    }
+    if (backOutline) paint(i + 1, 1, [backOutline]);
+  }
+  labelMaps.set(section, labels);
+  return labels;
 }
 
 export function findStructureAt(section: CellSection, point: { x: number; y: number; z: number }) {
   const sin = Math.sin(section.elevation);
   const cos = Math.cos(section.elevation);
   const depth = point.x * cos + point.y * sin;
-  if (depth < section.minDepth) return;
-
   const { center, pixelsPerUnit } = SECTION_MAP;
-  const x = center - point.z * pixelsPerUnit;
-  const y = center - (point.y * cos - point.x * sin) * pixelsPerUnit;
-
-  return section.structures.find(({ regions }) => regions.some(({ outline, cutout }) =>
-    containsPoint(outline, x, y) && (!cutout || !containsPoint(cutout, x, y)),
-  ))?.id;
+  const col = Math.floor(center - point.z * pixelsPerUnit - start);
+  const row = Math.floor(center - (point.y * cos - point.x * sin) * pixelsPerUnit - start);
+  if (col < 0 || col >= size || row < 0 || row >= size) return;
+  const channel = depth < section.surfaceSplit ? 1 : 0;
+  const label = getSectionLabels(section)[(row * size + col) * 2 + channel];
+  return section.structures[label - 1]?.id;
 }
 
 export function getStructureView(section: CellSection, id: StructureId) {
   const structure = section.structures.find((item) => item.id === id);
   if (!structure) return;
   const { regions } = structure;
-  if (regions[0].outline === OUTER_BOUNDS) {
+  if (id === 'cell-wall' || id === 'cell-membrane') {
     return { center: [0, 0, 0] as const, width: 1, height: 1, overview: true };
   }
 
