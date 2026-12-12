@@ -1,32 +1,53 @@
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Environment, OrbitControls, ContactShadows } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { CellModel } from '../data/models';
+import type { CellSection, StructureSelection } from '../data/cellSections';
+import type { StructureId } from '../data/cellStructures';
 import { useModel } from '../hooks/useModel';
 import { ModelScene } from './ModelScene';
 import { ProgressOverlay } from './ProgressOverlay';
 
 interface Props {
   model: CellModel;
+  section?: CellSection;
+  selection: StructureSelection | null;
+  onSelectStructure: (id: StructureId | null) => void;
+  autoRotate: boolean;
+  onToggleRotation: () => void;
 }
 
-export function ModelViewer({ model }: Props) {
+export function ModelViewer({
+  model,
+  section,
+  selection,
+  onSelectStructure,
+  autoRotate,
+  onToggleRotation,
+}: Props) {
   const { status, progress, entry } = useModel(model.modelUrl, {
     autoStart: true,
     fileSize: model.fileSize,
   });
-  const [autoRotate, setAutoRotate] = useState(false);
+  const [skippedFocus, setSkippedFocus] = useState<StructureSelection | null>(null);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const elevation = section?.elevation ?? 0;
+  const camera = useMemo(() => ({
+    position: [0, 4.4 * Math.sin(elevation), 4.4 * Math.cos(elevation)] as [number, number, number],
+    fov: 45,
+  }), [elevation]);
 
   const isReady = status === 'done' && !!entry?.gltf;
 
   const handleReset = () => {
-    const controls = controlsRef.current;
-    if (!controls) return;
-    controls.target.set(0, 0, 0);
-    controls.object.position.set(0, 0, 4.4);
-    controls.update();
+    setSkippedFocus(selection);
+    controlsRef.current?.reset();
+  };
+
+  const handleToggleRotation = () => {
+    if (!autoRotate) setSkippedFocus(selection);
+    onToggleRotation();
   };
 
   return (
@@ -34,7 +55,7 @@ export function ModelViewer({ model }: Props) {
       <Canvas
         shadows="percentage"
         dpr={[1, 2]}
-        camera={{ position: [0, 0, 4.4], fov: 45 }}
+        camera={camera}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
       >
         <ambientLight intensity={0.55} />
@@ -54,9 +75,12 @@ export function ModelViewer({ model }: Props) {
         {isReady && entry?.gltf && (
           <ModelScene
             gltf={entry.gltf}
-            autoRotate={false}
             initialRotationY={model.defaultRotationY}
             displayScale={model.displayScale}
+            section={section}
+            selection={selection}
+            focusEnabled={selection !== skippedFocus}
+            onSelectStructure={onSelectStructure}
           />
         )}
 
@@ -84,6 +108,7 @@ export function ModelViewer({ model }: Props) {
       <div className="overlay-heading">
         <h2 className="overlay-title">{model.name}</h2>
         <p className="overlay-sub">{model.subtitle}</p>
+        {section && isReady && <p className="structure-hint">点按模型查看结构</p>}
       </div>
 
       {/* 浮层提示（弱化为左下角的灰色细字） */}
@@ -96,7 +121,7 @@ export function ModelViewer({ model }: Props) {
         <button
           type="button"
           className={`tool-btn${autoRotate ? ' active' : ''}`}
-          onClick={() => setAutoRotate((v) => !v)}
+          onClick={handleToggleRotation}
         >
           <RotateIcon />
           {autoRotate ? '暂停旋转' : '自动旋转'}

@@ -362,6 +362,18 @@ body {
   text-shadow: 0 2px 14px rgba(255, 252, 244, 0.5);
 }
 
+.structure-hint {
+  width: max-content;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--ink-700);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* 浮层操作提示（极弱化的左下角灰色细字） */
 .overlay-tip {
   position: absolute;
@@ -509,6 +521,114 @@ body {
   border-radius: var(--radius-lg);
   padding: 16px 18px;
   box-shadow: var(--shadow-soft);
+}
+
+.structure-explorer {
+  border-top: 3px solid var(--accent);
+}
+
+.structure-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.structure-header h3 {
+  font-size: 18px;
+}
+
+.structure-instruction {
+  margin-top: 6px;
+  color: var(--ink-500);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.structure-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.structure-option,
+.structure-clear {
+  font-size: 12px;
+  color: var(--ink-700);
+}
+
+.structure-option {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-paper);
+  white-space: nowrap;
+}
+
+.structure-option:hover,
+.structure-option[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--ink-700));
+  background: color-mix(in srgb, var(--accent) 28%, var(--bg-card));
+  color: var(--ink-900);
+}
+
+.structure-option[aria-pressed='true'] {
+  font-weight: 700;
+}
+
+.structure-option:focus-visible,
+.structure-clear:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+}
+
+.structure-clear {
+  min-height: 28px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.structure-name {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.structure-name h4 {
+  margin: 0;
+  color: var(--ink-900);
+  font-family: var(--font-serif);
+  font-size: 20px;
+}
+
+.structure-name span {
+  color: var(--ink-500);
+  font-size: 12px;
+}
+
+.structure-details {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.structure-details dt {
+  font-weight: 650;
+  color: var(--ink-900);
+}
+
+.structure-details dd {
+  margin: 2px 0 0;
 }
 
 .card-eyebrow {
@@ -795,6 +915,11 @@ body {
     font-size: 13px;
     margin-top: 2px;
   }
+  .structure-hint {
+    margin-top: 5px;
+    padding: 2px 7px;
+    font-size: 10px;
+  }
 
   /* 操作提示进一步弱化 */
   .overlay-tip {
@@ -829,6 +954,23 @@ body {
   .info-card {
     padding: 10px 12px;
     border-radius: 14px;
+  }
+  .structure-header h3,
+  .structure-name h4 {
+    font-size: 16px;
+  }
+  .structure-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 4px -4px 0;
+    padding: 4px;
+  }
+  .structure-option {
+    min-height: 36px;
+  }
+  .structure-name {
+    margin-top: 6px;
+    padding-top: 8px;
   }
   .card-eyebrow {
     font-size: 9.5px;

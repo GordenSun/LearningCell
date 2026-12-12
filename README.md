@@ -16,6 +16,12 @@
 
 模型已使用 [Draco](https://google.github.io/draco/) 压缩，每个文件约 6 ~ 11 MB。
 
+## 探索细胞结构
+
+打开植物细胞或动物细胞，直接点按剖面上的结构即可高亮，点按空白处可取消选择。也可以从讲解栏的「探索细胞结构」列表选择，让镜头转到对应的观察位置。讲解栏会显示中英文名称、构造与位置、主要功能，以及在模型中的辨认方法。点按「复位视角」可回到整个细胞的剖面。
+
+结构讲解参考 [OpenStax 真核细胞](https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells)和 [OpenStax 内膜系统](https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins)。
+
 ## 技术栈
 
 - ⚡️ **Vite + React 19 + TypeScript** — 现代化前端工程

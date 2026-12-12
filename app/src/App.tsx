@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_MODEL_ID, MODELS } from './data/models';
+import { CELL_SECTIONS, type StructureSelection } from './data/cellSections';
+import type { StructureId } from './data/cellStructures';
 import { Sidebar } from './components/Sidebar';
 import { ModelViewer } from './components/ModelViewer';
 import { InfoPanel } from './components/InfoPanel';
@@ -8,10 +10,30 @@ import './app.css';
 
 function App() {
   const [activeId, setActiveId] = useState<string>(DEFAULT_MODEL_ID);
+  const [selection, setSelection] = useState<StructureSelection | null>(null);
+  const [autoRotate, setAutoRotate] = useState(false);
   const activeModel = useMemo(
     () => MODELS.find((m) => m.id === activeId) ?? MODELS[0],
     [activeId]
   );
+  const section = CELL_SECTIONS[activeModel.id];
+
+  const handleSelectModel = (id: string) => {
+    if (id === activeId) return;
+    setActiveId(id);
+    setSelection(null);
+    setAutoRotate(false);
+  };
+
+  const handleModelSelection = useCallback((id: StructureId | null) => {
+    setSelection(id ? { id, focus: false } : null);
+    if (id) setAutoRotate(false);
+  }, []);
+
+  const handlePanelSelection = (id: StructureId | null) => {
+    setSelection(id ? { id, focus: true } : null);
+    if (id) setAutoRotate(false);
+  };
 
   // 启动加载编排：
   //   1. 立刻启动默认模型的下载（也由 ModelViewer 内的 useModel 触发，这里做兜底）；
@@ -99,16 +121,30 @@ function App() {
       </header>
 
       <main className="layout">
-        <Sidebar models={MODELS} activeId={activeId} onSelect={setActiveId} />
+        <Sidebar models={MODELS} activeId={activeId} onSelect={handleSelectModel} />
 
         <section
           className="stage"
           style={{ '--accent': activeModel.accent } as React.CSSProperties}
         >
-          <ModelViewer key={activeModel.id} model={activeModel} />
+          <ModelViewer
+            key={activeModel.id}
+            model={activeModel}
+            section={section}
+            selection={selection}
+            onSelectStructure={handleModelSelection}
+            autoRotate={autoRotate}
+            onToggleRotation={() => setAutoRotate((rotating) => !rotating)}
+          />
         </section>
 
-        <InfoPanel model={activeModel} />
+        <InfoPanel
+          key={activeModel.id}
+          model={activeModel}
+          section={section}
+          selectedStructure={selection?.id ?? null}
+          onSelectStructure={handlePanelSelection}
+        />
       </main>
 
       <footer className="footer">

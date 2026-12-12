@@ -56,7 +56,7 @@ export const MODELS: CellModel[] = [
     modelUrl: asset('models/plant-cell.glb'),
     imageUrl: asset('images/plant-cell.jpg'),
     fileSize: 6030628,
-    defaultRotationY: -Math.PI / 4,
+    defaultRotationY: -Math.PI / 2,
     displayScale: 1.4,
   },
   {
@@ -87,7 +87,7 @@ export const MODELS: CellModel[] = [
     modelUrl: asset('models/animal-cell.glb'),
     imageUrl: asset('images/animal-cell.jpg'),
     fileSize: 10673912,
-    defaultRotationY: -Math.PI / 4,
+    defaultRotationY: -Math.PI / 2,
     displayScale: 1.4,
   },
   {
